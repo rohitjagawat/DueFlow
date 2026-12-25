@@ -107,7 +107,7 @@ async def gate(request: Request, next_call):
     if int(request.headers.get("content-length", "0")) > 4*1024**2+65536:
         return JSONResponse({"detail":"Hosted uploads are limited to 4 MB."},413)
     public = path in {"/login","/health","/auth/login","/auth/signup","/billing/webhook",
-                      "/static/style.css","/static/login.js"}
+                      "/static/style.css","/static/login.js","/static/dueflow.svg"}
     token = None
     if not public:
         owner = await run_in_threadpool(owner_for, request)
