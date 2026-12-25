@@ -47,12 +47,14 @@ async def extract(file: UploadFile, consent: bool):
                                              for k in Suggestions.model_fields}}
     body = {"contents":[{"parts":[{"text":prompt},part]}],
             "generationConfig":{"responseMimeType":"application/json","responseJsonSchema":schema,
-                                "maxOutputTokens":1200}}
+                                "thinkingConfig":{"thinkingLevel":"minimal"},"maxOutputTokens":2000}}
     try:
-        async with httpx.AsyncClient(timeout=30) as client:
+        async with httpx.AsyncClient(timeout=55) as client:
             result=await client.post(URL,headers={"x-goog-api-key":key},json=body)
         if result.status_code==429:
             raise HTTPException(429,"Gemini quota reached. Try standard extraction.")
+        if result.status_code>=400:
+            raise HTTPException(502,f"Gemini API returned HTTP {result.status_code}. Check provider configuration.")
         result.raise_for_status()
         parts=result.json()["candidates"][0]["content"]["parts"]
         text="".join(p["text"] for p in parts if not p.get("thought"))
@@ -61,5 +63,7 @@ async def extract(file: UploadFile, consent: bool):
             fields.due=None
         return {"suggestions":fields.model_dump(mode="json",exclude_none=True),
                 "notice":"Gemini suggestions only. Check all fields against the original before saving."}
+    except httpx.TimeoutException:
+        raise HTTPException(504,"Gemini timed out. Retry or use standard extraction.") from None
     except (httpx.HTTPError,KeyError,IndexError,TypeError,ValueError,ValidationError):
         raise HTTPException(502,"Gemini could not read this sample. Try standard extraction or enter manually.") from None
