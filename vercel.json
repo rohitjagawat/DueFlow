@@ -1,0 +1,5 @@
+{
+  "builds": [{"src":"hosted.py","use":"@vercel/python","config":{"includeFiles":"static/**"}}],
+  "routes": [{"src":"/(.*)","dest":"hosted.py"}],
+  "regions":["sin1"]
+}

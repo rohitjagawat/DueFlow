@@ -1,0 +1,12 @@
+data/
+.venv/
+.env*
+.git/
+__pycache__/
+tests/
+**/__pycache__/
+*.pyc
+*.bat
+*.csv
+!static/template.csv
+*.md
