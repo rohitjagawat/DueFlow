@@ -65,6 +65,7 @@ def setup():
           paid_until INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS sessions(
           token BLOB PRIMARY KEY, owner TEXT NOT NULL, expires INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS ai_calls(owner TEXT, at INTEGER);
         CREATE TABLE IF NOT EXISTS attempts(ip TEXT, login TEXT, at INTEGER);
         CREATE TABLE IF NOT EXISTS activity(owner TEXT, at INTEGER, action TEXT);
         """)
@@ -203,7 +204,7 @@ def logout(request:Request,response:Response):
 
 @app.get("/api/meta")
 def hosted_meta():
-    return {"hosted": True, "demo":False,"today":str(core.date.today())}
+    return {"gemini":bool(os.getenv("GEMINI_API_KEY")), "hosted": True, "demo":False,"today":str(core.date.today())}
 
 
 @app.get("/api/account")
@@ -287,6 +288,24 @@ async def webhook(request:Request):
         if not sid or not c.execute("SELECT 1 FROM owners WHERE subscription=?",(sid,)).fetchone():
             return {"ignored":True}
     return await run_in_threadpool(refresh_subscription,sid)
+
+
+@app.post("/api/extract/gemini")
+async def hosted_extract(request:Request,file:core.UploadFile=core.File(...),consent:bool=core.Form(False)):
+    if consent and os.getenv("GEMINI_API_KEY"):
+        await run_in_threadpool(reserve_call,request.state.owner["id"])
+    return await core.gemini_invoice.extract(file,consent)
+
+
+def reserve_call(uid):
+    with accounts() as c:
+        c.execute("BEGIN IMMEDIATE")
+        c.execute("DELETE FROM ai_calls WHERE at<?",(now()-86400,))
+        total=c.execute("SELECT count(*) FROM ai_calls").fetchone()[0]
+        used=c.execute("SELECT count(*) FROM ai_calls WHERE owner=?",(uid,)).fetchone()[0]
+        if total>=50 or used>=5:
+            raise HTTPException(429,"Daily Gemini limit reached. Use standard extraction.")
+        c.execute("INSERT INTO ai_calls VALUES(?,?)",(uid,now()))
 
 
 app.mount("/",core.app)

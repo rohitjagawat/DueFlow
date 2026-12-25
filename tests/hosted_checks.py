@@ -22,6 +22,15 @@ class Hosted(unittest.TestCase):
         self.assertEqual(a.post("/auth/signup",json=payload,headers={"Origin":"https://other.example"}).status_code,403)
         self.assertEqual(a.post("/auth/signup",json=payload).status_code,200)
         self.assertEqual(b.post("/auth/signup",json=dict(payload,login="beta",business="Beta")).status_code,200)
+        with patch.dict(os.environ,GEMINI_API_KEY=""):
+            response=a.post("/api/extract/gemini",files={"file":("a.txt",b"sample")},data={"consent":"true"})
+            self.assertEqual(response.status_code,503)
+        with patch.dict(os.environ,GEMINI_API_KEY="mock"),patch("gemini_invoice.extract",return_value={"suggestions":{}}):
+            def scan(user):
+                return user.post("/api/extract/gemini",files={"file":("a.txt",b"sample")},data={"consent":"true"})
+            for _ in range(5): self.assertEqual(scan(a).status_code,200)
+            self.assertEqual(scan(a).status_code,429)
+            self.assertEqual(scan(b).status_code,200)
         invoice=dict(number="TEST",customer="Buyer",issued="2026-01-01",due="2026-02-02",amount=250)
         self.assertEqual(a.post("/api/invoices",json=invoice).status_code,201)
         url="/api/invoices/1/documents"

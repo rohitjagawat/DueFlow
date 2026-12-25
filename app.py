@@ -6,6 +6,7 @@ from contextvars import ContextVar
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
+import gemini_invoice
 from storage import DSN, postgres
 from fastapi import Response
 from urllib.parse import quote
@@ -253,6 +254,11 @@ def extract_text(raw,ext):
     if ext==".txt": return raw.decode("utf-8",errors="replace")[:18000]
     return ""
 
+@app.post("/api/extract/gemini")
+async def extract_gemini(file:UploadFile=File(...), consent:bool=Form(False)):
+    return await gemini_invoice.extract(file,consent)
+
+
 @app.post("/api/extract")
 async def extract_invoice(file:UploadFile=File(...)):
     """Conservative suggestions from text PDF/TXT; never automatically saves them."""
@@ -360,7 +366,7 @@ def export():
 
 @app.get("/api/meta")
 def meta():
-    with db() as c: return {"demo":bool(c.execute("SELECT 1 FROM settings WHERE key='demo'").fetchone()),"today":str(date.today())}
+    with db() as c: return {"gemini":bool(os.getenv("GEMINI_API_KEY")),"demo":bool(c.execute("SELECT 1 FROM settings WHERE key='demo'").fetchone()),"today":str(date.today())}
 
 @app.post("/api/demo/clear")
 def clear_demo():

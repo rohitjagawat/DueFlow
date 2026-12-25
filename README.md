@@ -68,3 +68,8 @@ All data is stored under `data/` (SQLite database and uploaded documents). Back 
 
 ## Three-way matching
 Open an invoice, choose Compare items, and enter one row per item in the same units, before tax. For a single text document of each type, simple standalone labels such as "Quantity: 100" and "Unit price: 500" can suggest initial values. Verify the item and values yourself. Save to compare billed quantity with PO and GRN quantities and charged price with the PO rate. Unpaid differences appear in blockers and exports. Edit the comparison when source documents change. Matching does not validate totals, taxes or document authenticity.
+
+## Optional Gemini extraction
+Set GEMINI_API_KEY as a sensitive server-side variable on Vercel and redeploy. Use a free-tier project without billing to avoid paid usage. Local development reads the process environment. Never commit credentials. In New invoice, expand Gemini to submit a synthetic or anonymised sample after confirmation. Google may use unpaid service content for model improvement and human review. Do not send confidential, sensitive or personal information. See [terms](https://ai.google.dev/gemini-api/terms).
+
+Gemini 3.1 Flash-Lite suggests six fields from PDF, TXT, JPG or PNG (4 MB maximum). Check each field before saving. Hosted limits are five attempts per account and fifty overall per rolling 24 hours. Google quotas also apply. Standard extraction never sends data to Gemini.

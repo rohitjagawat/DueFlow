@@ -1,6 +1,8 @@
 import os
 import tempfile
 import unittest
+import httpx
+from unittest.mock import patch
 from datetime import date,timedelta
 from pathlib import Path
 TMP=tempfile.TemporaryDirectory()
@@ -10,6 +12,23 @@ from fastapi.testclient import TestClient
 from app import app
 client=TestClient(app)
 class DueFlowTests(unittest.TestCase):
+    @patch.dict(os.environ, GEMINI_API_KEY="mock-only")
+    @patch("gemini_invoice.httpx.AsyncClient.post")
+    def test_gemini(self,post):
+        url="/api/extract/gemini"
+        files={"file":("sample.png",b"synthetic")}
+        self.assertEqual(client.post(url,files=files).status_code,422)
+        post.assert_not_called()
+        def send():
+            return client.post(url,files=files,data={"consent":"true"})
+        post.return_value=httpx.Response(200,request=httpx.Request("POST","https://example.org"),
+            json={"candidates":[{"content":{"parts":[{"text":'{"number":"INV1","amount":123.45,"approval":"Approved"}'}]}}]})
+        self.assertEqual(send().json()["suggestions"],{"number":"INV1","amount":"123.45"})
+        post.return_value=httpx.Response(429)
+        self.assertEqual(send().status_code,429)
+        post.return_value=httpx.Response(200,request=httpx.Request("POST","https://example.org"),json={})
+        self.assertEqual(send().status_code,502)
+
     def test_extraction(self):
         def extract(text):
             return client.post("/api/extract",files={"file":("sample.txt",text)}).json()["suggestions"]
